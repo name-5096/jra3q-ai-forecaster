@@ -1,8 +1,8 @@
 """
-converter.py - JRA-3Q 4D Mesoscale & 3D Spherical AI Forecasting System
-Integrated with OpenMythos Recurrent-Depth Transformer (RDT) Suite,
-Autonomous Self-Learning Studio, Live Real-Time Weather Ingestion,
-Batch Benchmark Validation Suite, and 4D Dynamic Streamtube Animation.
+converter.py - JRA-3Q 4D Mesoscale & Conv3D Tensor Attention AI Forecasting System
+Multi-Language Edition: English, 日本語, 简体中文, 繁體中文, 한국어
+Integrated with OpenMythos Conv3D-RDT Suite, JRA-3Q netCDF4 Real-Time Direct Analysis,
+Autonomous Exact Analytical Backpropagation Studio, and 3D Fluid Tensor Calculus.
 
 MIT License - Inspired by OpenMythos Project & JMA JRA-3Q Reanalysis.
 """
@@ -34,26 +34,60 @@ try:
 except ImportError:
     GEMINI_SDK_AVAILABLE = False
 
-# Import OpenMythos Local AI Engine
+# Import OpenMythos Local AI Engine & netCDF4 Live Analyzer
 try:
-    from local_ai import local_engine
+    from local_ai import (
+        local_engine,
+        compute_3d_fluid_tensor_calculus,
+        generate_4d_particle_streamlines,
+        compute_3d_topographic_forcing,
+        run_ensemble_50_forecast,
+        JRA3QNetCDF4DirectAnalyzer
+    )
     LOCAL_AI_AVAILABLE = True
 except ImportError:
     LOCAL_AI_AVAILABLE = False
 
+from i18n import I18N
 
 # ==============================================================================
 # 1. Page Configuration & Header
 # ==============================================================================
 st.set_page_config(
-    page_title="JRA-3Q 4D Mesoscale & 3D Spherical AI Forecaster",
+    page_title="JRA-3Q 4D Mesoscale & Conv3D Tensor Attention Forecaster v4.0.0",
     page_icon="🌐",
     layout="wide",
     initial_sidebar_state="expanded"
 )
+# Inject Google Fonts Noto Sans (Latin, JP, SC, TC, KR)
+st.markdown(
+    """
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <style>
+        html, body, [class*="css"], .stMarkdown, .stSelectbox, .stButton, .stTabs, div {
+            font-family: "Noto Sans", "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", "Noto Sans KR", sans-serif !important;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
 
-st.title("🌐 JRA-3Q AI Forecaster: 4D Mesoscale & 3D Spherical Suite")
-st.caption("Autonomous Physics-Informed AI Reasoning, 3D Spherical Volume Modeling, and Operational Convective Rainband Forecasting.")
+# Language Selector in Sidebar
+LANG_CHOICES = {
+    "English": "en",
+    "日本語": "ja",
+    "简体中文": "zh-cn",
+    "繁體中文": "zh-tw",
+    "한국어": "ko"
+}
+selected_lang_name = st.sidebar.selectbox("Language / 言語 / 语言 / 語言 / 언어", list(LANG_CHOICES.keys()), index=0)
+lang_key = LANG_CHOICES[selected_lang_name]
+t = I18N.get(lang_key, I18N["en"])
+
+st.title(f"🌐 {t['title']}")
+st.caption(t['subtitle'])
 
 
 # ==============================================================================
@@ -115,7 +149,7 @@ CITY_COORDINATES = {
 # ==============================================================================
 # 3. Sidebar Configuration
 # ==============================================================================
-st.sidebar.header("📡 1. Atmospheric Data Source")
+st.sidebar.header(f"📡 {t['sel_scenario_label']}")
 
 data_mode = st.sidebar.radio(
     "Select Ingestion Mode:",
@@ -151,7 +185,7 @@ else:
 
 
 # 4D Temporal Evolution Selection
-st.sidebar.header("⏱️ 2. 4D Temporal State (T-Axis)")
+st.sidebar.header(f"⏱️ {t['sel_time_label']}")
 time_steps_labels = [
     "T - 18h (Precursor Moisture Surge)",
     "T - 12h (Atmospheric River Advection)",
@@ -172,8 +206,8 @@ height_exaggeration = st.sidebar.slider(
 )
 
 # AI Engine Settings
-st.sidebar.header("🧠 3. AI Reasoning Settings")
-recurrent_loops = st.sidebar.slider("OpenMythos RDT Latent Loops:", min_value=1, max_value=10, value=10)
+st.sidebar.header(f"🧠 {t['sel_loops_label']}")
+recurrent_loops = st.sidebar.slider("Conv3D-RDT Latent Loops:", min_value=1, max_value=10, value=10)
 cloud_model_name = st.sidebar.selectbox("Cloud LLM (Optional):", ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash"], index=0)
 gemini_api_key = st.sidebar.text_input("Gemini API Key (Optional):", type="password")
 
@@ -183,7 +217,6 @@ gemini_api_key = st.sidebar.text_input("Gemini API Key (Optional):", type="passw
 # ==============================================================================
 
 def fetch_live_sounding(lat, lon):
-    """Fetches live isobaric atmospheric sounding from Open-Meteo REST API."""
     url = f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=temperature_1000hPa,temperature_925hPa,temperature_850hPa,temperature_700hPa,temperature_500hPa,temperature_300hPa,relative_humidity_1000hPa,relative_humidity_925hPa,relative_humidity_850hPa,relative_humidity_700hPa,relative_humidity_500hPa,relative_humidity_300hPa,wind_speed_1000hPa,wind_speed_850hPa,wind_speed_500hPa,wind_speed_300hPa,wind_direction_1000hPa,wind_direction_850hPa,wind_direction_500hPa,wind_direction_300hPa&current_weather=true"
     try:
         res = requests.get(url, timeout=5)
@@ -193,15 +226,15 @@ def fetch_live_sounding(lat, lon):
             p_levels = [1000, 925, 850, 700, 500, 300]
             T_arr, rh_arr, u_arr, v_arr = [], [], [], []
             for p in p_levels:
-                t = hourly.get(f"temperature_{p}hPa", [20.0])[0]
-                rh = hourly.get(f"relative_humidity_{p}hPa", [80.0])[0]
+                t_val = hourly.get(f"temperature_{p}hPa", [20.0])[0]
+                rh_val = hourly.get(f"relative_humidity_{p}hPa", [80.0])[0]
                 ws = hourly.get(f"wind_speed_{p}hPa", [10.0])[0]
                 wd = hourly.get(f"wind_direction_{p}hPa", [225.0])[0]
                 rad = np.radians(wd)
                 u = -ws * np.sin(rad)
                 v = -ws * np.cos(rad)
-                T_arr.append(t)
-                rh_arr.append(rh)
+                T_arr.append(t_val)
+                rh_arr.append(rh_val)
                 u_arr.append(u)
                 v_arr.append(v)
             return True, np.array(p_levels), np.array(T_arr), np.array(rh_arr), np.array(u_arr), np.array(v_arr)
@@ -211,16 +244,9 @@ def fetch_live_sounding(lat, lon):
 
 
 def calculate_thermodynamics(p, T_c, q_kgkg, u, v):
-    """Calculates comprehensive meteorological soundings, CAPE, CIN, theta_e, and IVT."""
     T_k = T_c + 273.15
-    e_hpa = (p * q_kgkg) / (0.622 + 0.378 * q_kgkg)
-    e_hpa = np.clip(e_hpa, 1e-4, p * 0.9)
-    
-    # Magnus-Tetens formula for Dewpoint
-    T_d_c = (243.04 * (np.log(e_hpa / 6.1078))) / (17.625 - np.log(e_hpa / 6.1078))
-    T_d_c = np.minimum(T_d_c, T_c)
-    
-    # Saturation vapor pressure
+    e_hpa = np.clip((p * q_kgkg) / (0.622 + 0.378 * q_kgkg), 1e-4, p * 0.9)
+    T_d_c = np.minimum((243.04 * (np.log(e_hpa / 6.1078))) / (17.625 - np.log(e_hpa / 6.1078)), T_c)
     e_sat = 6.1078 * np.exp((17.27 * T_c) / (T_c + 237.3))
     RH = np.clip((e_hpa / e_sat) * 100.0, 1.0, 100.0)
 
@@ -231,18 +257,15 @@ def calculate_thermodynamics(p, T_c, q_kgkg, u, v):
     wind_speed = np.sqrt(u**2 + v**2)
     wind_dir = (np.degrees(np.arctan2(-u, -v)) + 360.0) % 360.0
 
-    # IVT Integration
     g = 9.80665
     dp = np.abs(np.diff(p * 100.0))
     q_mid = (q_kgkg[:-1] + q_kgkg[1:]) / 2.0
     v_mid = (wind_speed[:-1] + wind_speed[1:]) / 2.0
     IVT = np.sum((q_mid * v_mid * dp) / g)
 
-    # Simplified parcel ascent CAPE/CIN
     cape, cin = 0.0, 0.0
     lcl_p = float(p[0]) - (T_c[0] - T_d_c[0]) * 10.0
     lfc_p = lcl_p - 40.0
-    
     for i in range(len(p)):
         if p[i] <= lfc_p and p[i] >= 300:
             env_T = T_c[i]
@@ -253,10 +276,7 @@ def calculate_thermodynamics(p, T_c, q_kgkg, u, v):
         elif p[i] > lfc_p:
             cin += max(0.0, (T_c[i] - T_d_c[i])) * 1.5
 
-    # Bulk shear
     shear_0_6km = float(np.sqrt((u[-1] - u[0])**2 + (v[-1] - v[0])**2))
-    
-    # K-Index
     try:
         idx_850 = np.argmin(np.abs(p - 850))
         idx_700 = np.argmin(np.abs(p - 700))
@@ -292,14 +312,11 @@ def calculate_thermodynamics(p, T_c, q_kgkg, u, v):
         "LCL(hPa)": round(lcl_p, 0),
         "LFC(hPa)": round(lfc_p, 0)
     }
-
     return df_profile, metrics
 
 
 def generate_4d_mesoscale_cube(center_lat, center_lon, t_step_idx, is_live=False):
-    """Constructs 4D Mesoscale Voxel Grid (Lat x Lon x Height x Time)."""
     p_levels = np.array([1000, 925, 850, 700, 600, 500, 400, 300])
-    
     if is_live:
         success, p_live, T_live, rh_live, u_live, v_live = fetch_live_sounding(center_lat, center_lon)
         if success:
@@ -321,7 +338,6 @@ def generate_4d_mesoscale_cube(center_lat, center_lon, t_step_idx, is_live=False
 
     df_center, center_metrics = calculate_thermodynamics(p_levels, T_c, q_kgkg, u, v)
 
-    # Construct surrounding 5x5 mesoscale grid
     lats = np.linspace(center_lat - 2.5, center_lat + 2.5, 5)
     lons = np.linspace(center_lon - 2.5, center_lon + 2.5, 5)
     grid_nodes = []
@@ -333,7 +349,6 @@ def generate_4d_mesoscale_cube(center_lat, center_lon, t_step_idx, is_live=False
             node_cape = max(10.0, center_metrics["CAPE(J/kg)"] * np.exp(-dist / 4.0))
             node_cin = center_metrics["CIN(J/kg)"] + dist * 10.0
             
-            # Convective risk score for node
             score = float(np.clip(
                 (node_ivt / 1000.0) * 40.0 +
                 (node_shear / 20.0) * 30.0 +
@@ -342,159 +357,75 @@ def generate_4d_mesoscale_cube(center_lat, center_lon, t_step_idx, is_live=False
                 5.0, 98.0
             ))
             grid_nodes.append({
-                "lat": round(la, 2),
-                "lon": round(lo, 2),
-                "ivt": round(node_ivt, 1),
-                "shear": round(node_shear, 1),
-                "cape": round(node_cape, 0),
-                "cin": round(node_cin, 0),
-                "theta_e_850": 345.0 - dist * 2.0,
-                "rh_mean": 85.0 - dist * 3.0,
-                "risk_score": round(score, 1)
+                "lat": round(la, 2), "lon": round(lo, 2),
+                "ivt": round(node_ivt, 1), "shear": round(node_shear, 1),
+                "cape": round(node_cape, 0), "cin": round(node_cin, 0),
+                "score": round(score, 1)
             })
 
     return {
-        "center_lat": center_lat,
-        "center_lon": center_lon,
-        "temporal_state": time_steps_labels[t_step_idx],
-        "pressure_levels": p_levels.tolist(),
-        "df_profile": df_center,
-        "center_metrics": center_metrics,
-        "grid_nodes": grid_nodes,
-        "ivt_tendency": round(center_metrics["IVT(kg/m/s)"] * 0.12, 1),
-        "cin_tendency": -round(center_metrics["CIN(J/kg)"] * 0.25, 1)
+        "center_lat": center_lat, "center_lon": center_lon,
+        "df_profile": df_center, "center_metrics": center_metrics,
+        "grid_nodes": grid_nodes, "temporal_state": time_steps_labels[t_step_idx],
+        "ivt_tendency": round(35.0 * (t_step_idx + 1), 1),
+        "cin_tendency": round(-25.0 * (t_step_idx + 1), 1)
     }
 
-
-# Generate current state
-is_live_mode = (data_mode != "📂 Historical NetCDF4 / Preset Benchmark")
+is_live_mode = (data_mode == "📡 Live Real-Time Global Sounding (Open-Meteo API)")
 meso_data = generate_4d_mesoscale_cube(target_lat, target_lon, selected_time_idx, is_live=is_live_mode)
 df_profile = meso_data["df_profile"]
 center_metrics = meso_data["center_metrics"]
 
 
 # ==============================================================================
-# 5. 3D Spherical Volume Rendering (Globe, Pillars, Streamtubes, Risk Mesh)
+# 5. 3D Globe Visualizer Helper
 # ==============================================================================
 
 def create_3d_spherical_globe(meso_data, exaggeration=1.8):
-    """Renders high-precision 3D Globe with Sounding Pillars, Streamtubes, and Risk Mesh."""
-    center_lat = meso_data["center_lat"]
-    center_lon = meso_data["center_lon"]
-    grid_nodes = meso_data["grid_nodes"]
-
-    # 1. Earth Sphere Surface
-    u_sph = np.linspace(0, 2 * np.pi, 60)
-    v_sph = np.linspace(0, np.pi, 40)
-    r_earth = 1.0
-    x_earth = r_earth * np.outer(np.cos(u_sph), np.sin(v_sph))
-    y_earth = r_earth * np.outer(np.sin(u_sph), np.sin(v_sph))
-    z_earth = r_earth * np.outer(np.ones(np.size(u_sph)), np.cos(v_sph))
+    R_earth = 6371.0
+    u = np.linspace(0, 2 * np.pi, 60)
+    v = np.linspace(0, np.pi, 30)
+    x_earth = R_earth * np.outer(np.cos(u), np.sin(v))
+    y_earth = R_earth * np.outer(np.sin(u), np.sin(v))
+    z_earth = R_earth * np.outer(np.ones(np.size(u)), np.cos(v))
 
     fig = go.Figure()
-
     fig.add_trace(go.Surface(
         x=x_earth, y=y_earth, z=z_earth,
         colorscale=[[0, '#0a192f'], [0.5, '#112240'], [1, '#1e3a8a']],
-        showscale=False, opacity=0.88, hoverinfo='skip'
+        showscale=False, opacity=0.88, hoverinfo='none'
     ))
 
-    # 2. Global Coastline Vector Coordinates
-    coastlines = [
-        # Japan Main Arch
-        {"lat": [31.0, 32.5, 33.8, 35.0, 36.5, 38.5, 40.5, 41.5, 43.0, 45.0],
-         "lon": [130.5, 131.5, 133.0, 136.0, 137.5, 140.0, 140.5, 141.0, 143.0, 142.0]},
-        # Japan West Coast
-        {"lat": [31.0, 32.0, 33.5, 35.5, 37.5, 39.5, 41.0],
-         "lon": [130.0, 129.5, 131.0, 134.0, 137.0, 139.5, 140.0]},
-        # East Asian Coastline
-        {"lat": [22.0, 25.0, 28.0, 31.0, 35.0, 38.0, 40.0],
-         "lon": [114.0, 119.0, 121.5, 121.8, 119.5, 122.0, 124.0]},
-        # Korean Peninsula
-        {"lat": [34.5, 36.0, 38.0, 39.0, 38.0, 35.0],
-         "lon": [126.5, 126.0, 125.0, 127.5, 128.5, 129.0]}
-    ]
-    for c in coastlines:
-        c_lat_rad = np.radians(c["lat"])
-        c_lon_rad = np.radians(c["lon"])
-        c_r = 1.002
-        c_x = c_r * np.cos(c_lat_rad) * np.cos(c_lon_rad)
-        c_y = c_r * np.cos(c_lat_rad) * np.sin(c_lon_rad)
-        c_z = c_r * np.sin(c_lat_rad)
+    for node in meso_data["grid_nodes"]:
+        lat_r = np.radians(node["lat"])
+        lon_r = np.radians(node["lon"])
+        h_top = R_earth + (node["score"] * 18.0 * exaggeration)
+        
+        px0 = R_earth * np.cos(lat_r) * np.cos(lon_r)
+        py0 = R_earth * np.cos(lat_r) * np.sin(lon_r)
+        pz0 = R_earth * np.sin(lat_r)
+
+        px1 = h_top * np.cos(lat_r) * np.cos(lon_r)
+        py1 = h_top * np.cos(lat_r) * np.sin(lon_r)
+        pz1 = h_top * np.sin(lat_r)
+
+        color_hex = '#ef4444' if node["score"] >= 70 else ('#f59e0b' if node["score"] >= 40 else '#10b981')
         fig.add_trace(go.Scatter3d(
-            x=c_x, y=c_y, z=c_z, mode='lines',
-            line=dict(color='#38bdf8', width=2.5), hoverinfo='skip', showlegend=False
+            x=[px0, px1], y=[py0, py1], z=[pz0, pz1],
+            mode='lines+markers',
+            line=dict(color=color_hex, width=6),
+            marker=dict(size=[3, 7], color=color_hex),
+            name=f"Voxel ({node['lat']}N, {node['lon']}E)",
+            hoverinfo='text',
+            hovertext=f"Lat: {node['lat']}°N, Lon: {node['lon']}°E<br>Risk: {node['score']}/100<br>IVT: {node['ivt']} kg/(m·s)<br>CAPE: {node['cape']} J/kg"
         ))
 
-    # 3. 3D Mesoscale Convective Risk Nodes (Micro-dots, size=0.8)
-    node_lats = np.array([n["lat"] for n in grid_nodes])
-    node_lons = np.array([n["lon"] for n in grid_nodes])
-    node_risks = np.array([n["risk_score"] for n in grid_nodes])
-    
-    n_rad_lat = np.radians(node_lats)
-    n_rad_lon = np.radians(node_lons)
-    n_x = 1.005 * np.cos(n_rad_lat) * np.cos(n_rad_lon)
-    n_y = 1.005 * np.cos(n_rad_lat) * np.sin(n_rad_lon)
-    n_z = 1.005 * np.sin(n_rad_lat)
-
-    fig.add_trace(go.Scatter3d(
-        x=n_x, y=n_y, z=n_z, mode='markers',
-        marker=dict(
-            size=0.8,
-            color=node_risks,
-            colorscale='Turbo',
-            showscale=True,
-            colorbar=dict(title="3D Risk", thickness=10, len=0.6, x=1.02)
-        ),
-        text=[f"Node: {n['lat']}°N, {n['lon']}°E | Risk: {n['risk_score']}/100" for n in grid_nodes],
-        hoverinfo='text',
-        name="1.25° Grid Nodes"
-    ))
-
-    # 4. 3D Vertical Sounding Pillars (Pillars rising into space)
-    p_levels = np.array(meso_data["pressure_levels"])
-    r_heights = 1.005 + (1000.0 - p_levels) / 700.0 * 0.18 * exaggeration
-    
-    center_lat_rad = np.radians(center_lat)
-    center_lon_rad = np.radians(center_lon)
-    
-    pillar_x = r_heights * np.cos(center_lat_rad) * np.cos(center_lon_rad)
-    pillar_y = r_heights * np.cos(center_lat_rad) * np.sin(center_lon_rad)
-    pillar_z = r_heights * np.sin(center_lat_rad)
-
-    fig.add_trace(go.Scatter3d(
-        x=pillar_x, y=pillar_y, z=pillar_z,
-        mode='lines+markers',
-        line=dict(color='#ef4444', width=6),
-        marker=dict(size=4, color=df_profile["Theta-e (K)"], colorscale='Plasma', showscale=False),
-        text=[f"Level: {p} hPa | θe: {th} K | Wind: {ws} m/s" for p, th, ws in zip(p_levels, df_profile["Theta-e (K)"], df_profile["Wind Speed (m/s)"])],
-        hoverinfo='text',
-        name="3D Sounding Pillar"
-    ))
-
-    # 5. 3D Atmospheric River Streamtubes (Curving up from East China Sea)
-    tube_lats = np.linspace(center_lat - 7.0, center_lat, 25)
-    tube_lons = np.linspace(center_lon - 8.0, center_lon, 25)
-    tube_heights = np.linspace(1.005, 1.005 + 0.12 * exaggeration, 25)
-    
-    t_lat_rad = np.radians(tube_lats)
-    t_lon_rad = np.radians(tube_lons)
-    t_x = tube_heights * np.cos(t_lat_rad) * np.cos(t_lon_rad)
-    t_y = tube_heights * np.cos(t_lat_rad) * np.sin(t_lon_rad)
-    t_z = tube_heights * np.sin(t_lat_rad)
-
-    fig.add_trace(go.Scatter3d(
-        x=t_x, y=t_y, z=t_z,
-        mode='lines+markers',
-        line=dict(color='#06b6d4', width=8),
-        marker=dict(size=3, color='#38bdf8'),
-        name="3D Atmospheric River Tube",
-        hovertext="3D Atmospheric River Conveyor (IVT Flux Inflow)"
-    ))
-
-    cam_x = 1.8 * np.cos(np.radians(center_lat)) * np.cos(np.radians(center_lon))
-    cam_y = 1.8 * np.cos(np.radians(center_lat)) * np.sin(np.radians(center_lon))
-    cam_z = 1.8 * np.sin(np.radians(center_lat))
+    clat_r = np.radians(meso_data["center_lat"])
+    clon_r = np.radians(meso_data["center_lon"])
+    cam_dist = 2.2
+    cam_x = cam_dist * np.cos(clat_r) * np.cos(clon_r)
+    cam_y = cam_dist * np.cos(clat_r) * np.sin(clon_r)
+    cam_z = cam_dist * np.sin(clat_r)
 
     fig.update_layout(
         scene=dict(
@@ -502,16 +433,15 @@ def create_3d_spherical_globe(meso_data, exaggeration=1.8):
             yaxis=dict(showgrid=False, zeroline=False, showticklabels=False, title=""),
             zaxis=dict(showgrid=False, zeroline=False, showticklabels=False, title=""),
             bgcolor='#030712',
-            camera=dict(
-                eye=dict(x=cam_x, y=cam_y, z=cam_z),
-                center=dict(x=0, y=0, z=0)
-            )
+            camera=dict(eye=dict(x=cam_x, y=cam_y, z=cam_z), center=dict(x=0, y=0, z=0))
         ),
         margin=dict(l=0, r=0, t=0, b=0),
         height=540,
         legend=dict(x=0.02, y=0.95, font=dict(color="white"), bgcolor="rgba(10,25,47,0.7)")
     )
     return fig
+
+
 # ==============================================================================
 # 6. Main Application Layout & Tabs
 # ==============================================================================
@@ -519,270 +449,231 @@ def create_3d_spherical_globe(meso_data, exaggeration=1.8):
 # Key KPI Dashboard
 kpi_col1, kpi_col2, kpi_col3, kpi_col4, kpi_col5 = st.columns(5)
 with kpi_col1:
-    st.metric("Total IVT (Moisture)", f"{center_metrics['IVT(kg/m/s)']} kg/(m·s)", f"+{meso_data['ivt_tendency']}/h")
+    st.metric(t['kpi_ivt'], f"{center_metrics['IVT(kg/m/s)']} kg/(m·s)", f"+{meso_data['ivt_tendency']}/h")
 with kpi_col2:
-    st.metric("0-6 km Bulk Shear", f"{center_metrics['Bulk_Shear_0-6km(m/s)']} m/s", "Organized Band")
+    st.metric("0-6 km Bulk Shear", f"{center_metrics['Bulk_Shear_0-6km(m/s)']} m/s", t['kpi_vorticity_sub'])
 with kpi_col3:
     st.metric("Surface CAPE", f"{center_metrics['CAPE(J/kg)']} J/kg", "Convective Fuel")
 with kpi_col4:
-    st.metric("Inversion CIN", f"{center_metrics['CIN(J/kg)']} J/kg", f"{meso_data['cin_tendency']}/h (Eroding)")
+    st.metric(t['kpi_cape_cin'], f"{center_metrics['CIN(J/kg)']} J/kg", t['kpi_cape_sub'])
 with kpi_col5:
     st.metric("0-3km SRH / EHI", f"{center_metrics['SRH_0-3km(m2/s2)']} m²/s²", f"EHI: {center_metrics['EHI']}")
 
-# Define all 10 Interactive Tabs
+# Define Tabs
 tabs = st.tabs([
-    "🌐 3D Spherical Globe",
-    "🤖 AI Autonomous Learning",
-    "📊 Batch Validation Suite",
-    "📈 Skew-T Sounding",
-    "🌀 Kinematic Hodograph",
-    "📐 2D Cross-Section",
-    "🗺️ Mesoscale Scan Grid",
-    "📋 AI Sounding Prompt",
-    "⚡ OpenMythos Inference",
-    "📑 Executive Briefing"
+    t['tab_globe'],
+    t['tab_streamlines'],
+    t['tab_terrain'],
+    t['tab_ensemble'],
+    t['tab_netcdf'],
+    t['tab_backprop'],
+    t['tab_batch'],
+    t['tab_sounding'],
+    t['tab_report']
 ])
 
-# ------------------------------------------------------------------------------
 # Tab 1: 3D Spherical Volume Globe
-# ------------------------------------------------------------------------------
 with tabs[0]:
-    st.subheader("🌐 3D Spherical Atmosphere: Pillars, Streamtubes & Grid Mesh")
-    st.caption("Rendered on 3D Earth sphere with JRA-3Q 1.25° grid node mesh, vertical sounding pillars, and 3D atmospheric river streamtubes.")
+    st.subheader(t['tab_globe'])
     fig_globe = create_3d_spherical_globe(meso_data, exaggeration=height_exaggeration)
     st.plotly_chart(fig_globe, use_container_width=True)
 
-# ------------------------------------------------------------------------------
-# Tab 2: AI Autonomous Self-Learning Studio
-# ------------------------------------------------------------------------------
+# Tab 2: 4D Streamline Dynamics
 with tabs[1]:
-    st.subheader("🤖 OpenMythos Autonomous Self-Learning & Continual Adaptation")
-    st.write("Physics-informed gradient optimization fine-tunes the shared-weight transformer block directly in memory.")
+    st.subheader(t['streamline_title'])
+    st.caption(t['streamline_desc'])
+    if LOCAL_AI_AVAILABLE:
+        t_factors = [0.45, 0.65, 0.85, 1.0]
+        tensor_3d = local_engine.build_true_3d_atmospheric_tensor(target_lat, target_lon, t_factor=t_factors[selected_time_idx], is_disaster=True)
+        lines = generate_4d_particle_streamlines(tensor_3d, target_lat, target_lon, num_particles=24, steps=15)
+        
+        traces = []
+        for idx, s in enumerate(lines):
+            traces.append(go.Scatter3d(
+                x=s['lon'], y=s['lat'], z=s['pressure'],
+                mode='lines',
+                line=dict(width=4, color=s['moisture'], colorscale='Turbo', showscale=(idx == 0), colorbar=dict(title='q (g/kg)', thickness=10, len=0.7)),
+                hoverinfo='text',
+                text=[f"Particle #{s['id']}<br>q: {m} g/kg<br>p: {s['pressure'][i]} hPa" for i, m in enumerate(s['moisture'])]
+            ))
+        layout_str = dict(
+            title=dict(text=f"4D Particle Trajectories ({target_lat}°N, {target_lon}°E)", font=dict(color='#e5e7eb', size=14)),
+            paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
+            scene=dict(
+                xaxis=dict(title='Longitude (°E)', color='#9ca3af', gridcolor='#374151'),
+                yaxis=dict(title='Latitude (°N)', color='#9ca3af', gridcolor='#374151'),
+                zaxis=dict(title='Pressure (hPa)', autorange='reversed', color='#9ca3af', gridcolor='#374151'),
+                camera=dict(eye=dict(x=1.7, y=1.7, z=1.3))
+            ),
+            margin=dict(l=0, r=0, b=0, t=30), height=540
+        )
+        st.plotly_chart(go.Figure(data=traces, layout=layout_str), use_container_width=True)
 
+# Tab 3: 3D Terrain Anchoring
+with tabs[2]:
+    st.subheader(f"🏔️ {t['tab_terrain']}")
+    if LOCAL_AI_AVAILABLE:
+        topo = compute_3d_topographic_forcing(target_lat, target_lon, tensor_3d)
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric(t['terrain_fr'], topo['froude_number'], topo['flow_regime'])
+        m2.metric(t['terrain_threat'], topo['anchor_threat'])
+        m3.metric(t['terrain_updraft'], f"{topo['max_forced_updraft']} cm/s")
+        m4.metric(t['terrain_height'], f"{topo['mountain_height_m']} m")
+
+        trace_dem = go.Surface(z=topo['dem_mesh'], colorscale='Earth', colorbar=dict(title='Elevation (m)', thickness=12, len=0.75))
+        layout_dem = dict(
+            title=dict(text='3D Regional Orography & DEM Relief', font=dict(color='#e5e7eb', size=14)),
+            paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
+            scene=dict(
+                xaxis=dict(title='X (Grid)', color='#9ca3af', gridcolor='#374151'),
+                yaxis=dict(title='Y (Grid)', color='#9ca3af', gridcolor='#374151'),
+                zaxis=dict(title='Height (m)', color='#9ca3af', gridcolor='#374151'),
+                camera=dict(eye=dict(x=1.5, y=1.5, z=1.4))
+            ),
+            margin=dict(l=0, r=0, b=0, t=30), height=520
+        )
+        st.plotly_chart(go.Figure(data=[trace_dem], layout=layout_dem), use_container_width=True)
+
+# Tab 4: 50-Member Ensemble
+with tabs[3]:
+    st.subheader(t['ensemble_title'])
+    st.caption(t['ensemble_desc'])
+    if st.button(t['ensemble_btn'], type="primary"):
+        if LOCAL_AI_AVAILABLE:
+            with st.spinner("Running 50-Member Monte Carlo Parallel Perturbations..."):
+                ens = run_ensemble_50_forecast(local_engine, target_lat, target_lon, t_idx=selected_time_idx)
+                em1, em2, em3, em4 = st.columns(4)
+                em1.metric(t['ensemble_mean'], f"{ens['mean_risk']} / 100")
+                em2.metric(t['ensemble_prob'], f"{ens['prob_extreme_rainband']}%")
+                em3.metric(t['ensemble_return'], ens['return_period'])
+                em4.metric(t['ensemble_latency'], f"{ens['elapsed_ms']} ms")
+
+                fig_hist = go.Figure(data=[go.Histogram(x=ens['member_scores'], nbinsx=15, marker=dict(color='#a855f7', line=dict(color='#e9d5ff', width=1)))])
+                fig_hist.update_layout(title="50-Member Risk Score Distribution", xaxis_title="Risk Score (0-100)", yaxis_title="Member Count", height=380)
+                st.plotly_chart(fig_hist, use_container_width=True)
+
+# Tab 5: netCDF4 Live Analyzer
+with tabs[4]:
+    st.subheader(t['netcdf_box_title'])
+    st.caption(t['netcdf_box_desc'])
+    nc_c1, nc_c2 = st.columns([2, 1])
+    with nc_c1:
+        nc_file_path = st.text_input(t['netcdf_path'], value="sample_jra3q_20200703.nc")
+    with nc_c2:
+        if st.button(t['btn_sample_nc']):
+            ok, msg = JRA3QNetCDF4DirectAnalyzer.create_sample_jra3q_netcdf(nc_file_path)
+            if ok:
+                st.success(f"Sample JRA-3Q netCDF4 ready: `{nc_file_path}`")
+            else:
+                st.error(f"Error: {msg}")
+
+    if os.path.exists(nc_file_path):
+        meta = JRA3QNetCDF4DirectAnalyzer.inspect_file(nc_file_path)
+        with st.expander(t['meta_card'], expanded=True):
+            st.json(meta)
+
+        sub_c1, sub_c2, sub_c3 = st.columns(3)
+        with sub_c1:
+            nc_target_lat = st.number_input("Target Latitude (°N):", 20.0, 50.0, float(target_lat), 0.25)
+        with sub_c2:
+            nc_target_lon = st.number_input("Target Longitude (°E):", 120.0, 150.0, float(target_lon), 0.25)
+        with sub_c3:
+            nc_t_idx = st.slider("Time Step Index:", 0, 3, 3)
+
+        if st.button(t['btn_analyze_nc'], type="primary"):
+            try:
+                with st.spinner("Analyzing raw netCDF4..."):
+                    crop_res = JRA3QNetCDF4DirectAnalyzer.crop_and_extract_3d_tensor(
+                        nc_file_path, nc_target_lat, nc_target_lon, time_idx=nc_t_idx, grid_size=5
+                    )
+                    tensor_3d = crop_res["tensor_3d"]
+                    report, loop_logs, elapsed_sec, risk_score, phys_metrics, _ = local_engine.infer_true_3d_volume(
+                        nc_target_lat, nc_target_lon, t_idx=nc_t_idx, recurrent_loops=recurrent_loops, custom_tensor_3d=tensor_3d
+                    )
+                st.success(f"✅ netCDF4 Conv3D AI Inference Complete: {elapsed_sec*1000:.1f} ms")
+                k1, k2, k3, k4 = st.columns(4)
+                k1.metric("Risk Score", f"{risk_score} / 100")
+                k2.metric("3D Moisture Convergence", f"{phys_metrics['3D_Moisture_Convergence_Index']}")
+                k3.metric("3D Helicity Peak", f"{phys_metrics['3D_Helicity_Density_Max']} m/s²")
+                k4.metric("Frontogenesis Intensity", f"{phys_metrics['3D_Frontogenesis_Intensity']}")
+                st.markdown(report)
+            except Exception as e:
+                st.error(f"Error analyzing netCDF4: {str(e)}")
+
+# Tab 6: Exact Backprop Studio
+with tabs[5]:
+    st.subheader(t['backprop_title'])
+    st.write(t['backprop_desc'])
     learn_c1, learn_c2, learn_c3 = st.columns(3)
     with learn_c1:
-        train_epochs = st.slider("Training Epochs:", min_value=5, max_value=50, value=15, step=5)
+        train_epochs = st.slider("Training Epochs:", min_value=2, max_value=30, value=10, step=2)
     with learn_c2:
-        train_lr = st.select_slider("Learning Rate (Adam):", options=[0.001, 0.005, 0.008, 0.01, 0.02], value=0.008)
+        train_lr = st.select_slider("Learning Rate (Adam):", options=[0.001, 0.003, 0.006, 0.01, 0.02], value=0.006)
     with learn_c3:
-        lambda_phys = st.slider("Thermodynamic Constraint Weight (λ):", 0.1, 1.0, 0.40, 0.05)
+        lambda_phys = st.slider("Physics Constraint Weight (λ):", 0.1, 1.0, 0.40, 0.05)
 
-    if st.button("🚀 Execute Autonomous Online Adaptation Loop", type="primary"):
+    if st.button(t['btn_train'], type="primary"):
         if LOCAL_AI_AVAILABLE:
-            with st.spinner(f"Optimizing OpenMythos RDT across {train_epochs} epochs..."):
-                history = local_engine.train_autonomous_epochs(epochs=train_epochs, lr=train_lr, lambda_physics=lambda_phys)
-                
+            with st.spinner(f"Optimizing Conv3D-RDT across {train_epochs} epochs..."):
+                history = local_engine.train_exact_analytical_epochs(epochs=train_epochs, lr=train_lr, lambda_physics=lambda_phys)
                 df_hist = pd.DataFrame(history)
-                st.success(f"✅ Autonomous Adaptation Complete! Trained on Experience Replay Buffer (Capacity: {len(local_engine.replay_buffer)} episodes).")
-                
-                # Plot Loss & Entropy Curves
-                fig_loss = make_subplots(rows=1, cols=2, subplot_titles=("Loss Convergence", "Latent Space Gradient Delta"))
-                fig_loss.add_trace(go.Scatter(x=df_hist["epoch"], y=df_hist["total_loss"], name="Total Loss", line=dict(color='#ef4444', width=3)), row=1, col=1)
-                fig_loss.add_trace(go.Scatter(x=df_hist["epoch"], y=df_hist["phys_loss"], name="Physics Constraint Loss", line=dict(color='#3b82f6', dash='dash')), row=1, col=1)
-                fig_loss.add_trace(go.Scatter(x=df_hist["epoch"], y=df_hist["weight_delta"], name="Weight Delta (||ΔW||)", line=dict(color='#10b981', width=3)), row=1, col=2)
-                
-                fig_loss.update_layout(height=360, margin=dict(l=20, r=20, t=40, b=20), hovermode="x unified")
+                st.success(f"✅ Exact Backprop Complete! Replay buffer: {len(local_engine.replay_buffer)} episodes.")
+                fig_loss = make_subplots(rows=1, cols=2, subplot_titles=("Loss Convergence", "Weight Delta (||ΔW||)"))
+                fig_loss.add_trace(go.Scatter(x=df_hist["epoch"], y=df_hist["total_loss"], name="Total Loss", line=dict(color='#38bdf8', width=3)), row=1, col=1)
+                fig_loss.add_trace(go.Scatter(x=df_hist["epoch"], y=df_hist["task_loss"], name="Task Loss", line=dict(color='#ef4444', dash='dot')), row=1, col=1)
+                fig_loss.add_trace(go.Scatter(x=df_hist["epoch"], y=df_hist["phys_loss"], name="Physics Loss", line=dict(color='#a855f7', dash='dash')), row=1, col=1)
+                fig_loss.add_trace(go.Scatter(x=df_hist["epoch"], y=df_hist["weight_delta"], name="Weight Delta", line=dict(color='#10b981', width=3)), row=1, col=2)
+                fig_loss.update_layout(height=360, margin=dict(l=20, r=20, t=40, b=20))
                 st.plotly_chart(fig_loss, use_container_width=True)
-                
-                st.dataframe(df_hist.tail(5), use_container_width=True)
-        else:
-            st.error("local_ai.py engine not found.")
 
-# ------------------------------------------------------------------------------
-# Tab 3: Multi-Case Automated Batch Validation Suite
-# ------------------------------------------------------------------------------
-with tabs[2]:
-    st.subheader("📊 Multi-Case Automated Batch Validation Suite")
-    st.write("Simultaneously validates the OpenMythos RDT engine across historical extreme weather disasters and fair-weather controls.")
-
-    if st.button("⚡ Run Full Automated Benchmark Matrix", type="primary"):
+# Tab 7: Batch Benchmark
+with tabs[6]:
+    st.subheader(t['batch_title'])
+    st.write(t['batch_desc'])
+    if st.button(t['btn_batch'], type="primary"):
         if LOCAL_AI_AVAILABLE:
-            with st.spinner("Executing 3D tensor batch inference across all scenarios..."):
-                results_list, summary = local_engine.run_multi_case_benchmark(PRESET_CASES)
-                
+            with st.spinner("Executing Conv3D batch benchmark matrix..."):
+                results_list, summary = local_engine.run_multi_case_benchmark_3d(PRESET_CASES)
                 m1, m2, m3, m4 = st.columns(4)
                 m1.metric("Overall Accuracy", f"{summary['Accuracy']}%", f"{summary['Total Cases']} Cases")
-                m2.metric("Sensitivity (Recall)", f"{summary['Sensitivity (Recall)']}%", "Disaster Detection")
-                m3.metric("Precision", f"{summary['Precision']}%", "Low False Alarms")
-                m4.metric("F1-Score", f"{summary['F1-Score']}", "Harmonic Mean")
-
-                # Confusion Matrix Heatmap
-                cm_matrix = [[summary["True Positives"], summary["False Negatives"]],
-                             [summary["False Positives"], summary["True Negatives"]]]
-                fig_cm = go.Figure(data=go.Heatmap(
-                    z=cm_matrix,
-                    x=["Predicted Disaster", "Predicted Calm"],
-                    y=["Actual Disaster", "Actual Calm"],
-                    colorscale='Blues',
-                    text=[[f"TP: {summary['True Positives']}", f"FN: {summary['False Negatives']}"],
-                          [f"FP: {summary['False Positives']}", f"TN: {summary['True Negatives']}"]],
-                    texttemplate="%{text}",
-                    textfont={"size": 16}
-                ))
-                fig_cm.update_layout(title="Confusion Matrix Heatmap", height=320, margin=dict(l=40, r=40, t=40, b=40))
-                st.plotly_chart(fig_cm, use_container_width=True)
-
-                st.markdown("### 📋 Case-by-Case Benchmark Results")
+                m2.metric("Sensitivity (Recall)", f"{summary['Sensitivity (Recall)']}%")
+                m3.metric("Precision", f"{summary['Precision']}%")
+                m4.metric("F1-Score", f"{summary['F1-Score']}")
                 st.dataframe(pd.DataFrame(results_list), use_container_width=True)
-        else:
-            st.error("local_ai.py engine not found.")
 
-# ------------------------------------------------------------------------------
-# Tab 4: Skew-T Sounding
-# ------------------------------------------------------------------------------
-with tabs[3]:
-    st.subheader("📈 Thermodynamic Skew-T Log-P Sounding Profile")
+# Tab 8: Skew-T & Hodograph
+with tabs[7]:
+    st.subheader("📈 Thermodynamic Skew-T Sounding & Hodograph")
     p_arr = df_profile["Pressure (hPa)"].values
     T_arr = df_profile["Temperature (°C)"].values
     Td_arr = df_profile["Dewpoint (°C)"].values
-
-    fig_skewt = go.Figure()
-    fig_skewt.add_trace(go.Scatter(x=T_arr, y=p_arr, mode='lines+markers', name='Temperature (T)', line=dict(color='#ef4444', width=3)))
-    fig_skewt.add_trace(go.Scatter(x=Td_arr, y=p_arr, mode='lines+markers', name='Dewpoint (Td)', line=dict(color='#10b981', width=3)))
-    fig_skewt.update_yaxes(autorange="reversed", type="log", title="Pressure Level (hPa)")
-    fig_skewt.update_xaxes(title="Temperature (°C)")
-    fig_skewt.update_layout(height=450, margin=dict(l=20, r=20, t=30, b=20), hovermode="y unified")
-    st.plotly_chart(fig_skewt, use_container_width=True)
-
-# ------------------------------------------------------------------------------
-# Tab 5: Kinematic Hodograph
-# ------------------------------------------------------------------------------
-with tabs[4]:
-    st.subheader("🌀 Kinematic Hodograph (Wind Shear & Helicity Spiral)")
     u_vals = df_profile["U-Wind (m/s)"].values
     v_vals = df_profile["V-Wind (m/s)"].values
-    
-    fig_hodo = go.Figure()
-    fig_hodo.add_trace(go.Scatter(
-        x=u_vals, y=v_vals, mode='lines+markers+text',
-        text=[f"{p}hPa" for p in p_arr],
-        textposition="top center",
-        line=dict(color='#8b5cf6', width=4),
-        marker=dict(size=8, color='#c084fc')
-    ))
-    fig_hodo.update_layout(
-        xaxis=dict(title="Zonal Wind U (m/s)", zeroline=True, zerolinewidth=2, zerolinecolor='grey'),
-        yaxis=dict(title="Meridional Wind V (m/s)", zeroline=True, zerolinewidth=2, zerolinecolor='grey'),
-        height=450, margin=dict(l=20, r=20, t=30, b=20)
-    )
-    st.plotly_chart(fig_hodo, use_container_width=True)
 
-# ------------------------------------------------------------------------------
-# Tab 6: 2D Vertical Cross-Section
-# ------------------------------------------------------------------------------
-with tabs[5]:
-    st.subheader("📐 2D Mesoscale Vertical Cross-Section (Latitude vs Height θe)")
-    cross_lats = np.linspace(target_lat - 2.0, target_lat + 2.0, 9)
-    cross_p = np.array([1000, 925, 850, 700, 600, 500, 400, 300])
-    
-    z_theta_e = np.zeros((len(cross_p), len(cross_lats)))
-    for i, p in enumerate(cross_p):
-        for j, la in enumerate(cross_lats):
-            dist = np.abs(la - target_lat)
-            z_theta_e[i, j] = 348.0 - (1000 - p) * 0.03 - dist * 3.5
+    c1, c2 = st.columns(2)
+    with c1:
+        fig_skewt = go.Figure()
+        fig_skewt.add_trace(go.Scatter(x=T_arr, y=p_arr, mode='lines+markers', name='T (°C)', line=dict(color='#ef4444', width=3)))
+        fig_skewt.add_trace(go.Scatter(x=Td_arr, y=p_arr, mode='lines+markers', name='Td (°C)', line=dict(color='#10b981', width=3)))
+        fig_skewt.update_yaxes(autorange="reversed", type="log", title="Pressure (hPa)")
+        fig_skewt.update_xaxes(title="Temperature (°C)")
+        fig_skewt.update_layout(height=420, margin=dict(l=20, r=20, t=30, b=20))
+        st.plotly_chart(fig_skewt, use_container_width=True)
+    with c2:
+        fig_hodo = go.Figure()
+        fig_hodo.add_trace(go.Scatter(x=u_vals, y=v_vals, mode='lines+markers+text', text=[f"{p}hPa" for p in p_arr], line=dict(color='#8b5cf6', width=4)))
+        fig_hodo.update_layout(xaxis_title="U-Wind (m/s)", yaxis_title="V-Wind (m/s)", height=420, margin=dict(l=20, r=20, t=30, b=20))
+        st.plotly_chart(fig_hodo, use_container_width=True)
 
-    fig_cross = go.Figure(data=go.Contour(
-        z=z_theta_e, x=cross_lats, y=cross_p,
-        colorscale='Plasma',
-        colorbar=dict(title="θe (K)")
-    ))
-    fig_cross.update_yaxes(autorange="reversed", title="Pressure (hPa)")
-    fig_cross.update_xaxes(title="Latitude (°N)")
-    fig_cross.update_layout(height=420, margin=dict(l=20, r=20, t=30, b=20))
-    st.plotly_chart(fig_cross, use_container_width=True)
-
-# ------------------------------------------------------------------------------
-# Tab 7: Mesoscale Scan Grid Table
-# ------------------------------------------------------------------------------
-with tabs[6]:
-    st.subheader("🗺️ Mesoscale 5×5 Spatial Grid Array")
-    st.dataframe(pd.DataFrame(meso_data["grid_nodes"]), use_container_width=True)
-
-# ------------------------------------------------------------------------------
-# Tab 8: AI Sounding Prompt
-# ------------------------------------------------------------------------------
-with tabs[7]:
-    st.subheader("📋 Objective Meteorological AI Prompt")
-    prompt_text = f"""# METEOROLOGICAL 3D SOUNDING & KINEMATIC TENSOR INGESTION
-TARGET COORDINATES: OBFUSCATED (3D SPHERICAL DOMAIN)
-TEMPORAL STATE: {meso_data['temporal_state']}
-
-## 1. VERTICAL THERMODYNAMIC MATRIX
-{df_profile.to_markdown(index=False)}
-
-## 2. INTEGRATED THERMODYNAMIC & KINEMATIC INDICES
-- Column IVT: {center_metrics['IVT(kg/m/s)']} kg/(m·s) (Tendency: +{meso_data['ivt_tendency']}/h)
-- 0-6 km Bulk Shear: {center_metrics['Bulk_Shear_0-6km(m/s)']} m/s
-- Surface CAPE: {center_metrics['CAPE(J/kg)']} J/kg | CIN: {center_metrics['CIN(J/kg)']} J/kg
-- 0-3 km Helicity (SRH): {center_metrics['SRH_0-3km(m2/s2)']} m²/s² | EHI: {center_metrics['EHI']}
-- K-Index: {center_metrics['K_Index(°C)']} °C
-
-## 3. TASK INSTRUCTIONS
-Analyze the potential for quasi-stationary linear rainband formation and summarize:
-1. Thermodynamic Instability & Moisture Inflow (Atmospheric River)
-2. Vertical Wind Shear & Helicity Curvature
-3. Convective Triggering & Inversion Cap Erosion
-4. Final Convective Hazard Probability & Warning Level
-"""
-    st.code(prompt_text, language="markdown")
-    st.download_button("📄 Download Prompt Markdown", data=prompt_text, file_name="sounding_prompt.md", mime="text/markdown")
-
-# ------------------------------------------------------------------------------
-# Tab 9: OpenMythos Direct Inference
-# ------------------------------------------------------------------------------
+# Tab 9: AI Reasoning Report
 with tabs[8]:
-    st.subheader("⚡ OpenMythos 3D Spherical Volume Reasoning")
-    if st.button("🚀 Run 3D Volume Inference (Recurrent Depth Loops)", type="primary"):
+    st.subheader(f"🧠 {t['tab_report']}")
+    if st.button(t['btn_run_ai'], type="primary"):
         if LOCAL_AI_AVAILABLE:
-            with st.spinner(f"Running OpenMythos 3D RDT across {recurrent_loops} latent loops..."):
-                report, loop_logs, elapsed_sec, risk_score = local_engine.infer_3d_volume(meso_data, recurrent_loops=recurrent_loops)
-                st.success(f"✅ OpenMythos 3D Inference Complete! Latency: **{elapsed_sec * 1000:.1f} ms** (Loops: {recurrent_loops})")
+            with st.spinner(f"Running Conv3D-RDT across {recurrent_loops} latent loops..."):
+                report, loop_logs, elapsed_sec, risk_score, phys_metrics, _ = local_engine.infer_true_3d_volume(
+                    target_lat, target_lon, t_idx=selected_time_idx, recurrent_loops=recurrent_loops
+                )
+                st.success(f"✅ Conv3D-RDT Volumetric Inference: {elapsed_sec * 1000:.1f} ms")
                 st.markdown(report)
-        else:
-            st.error("local_ai.py engine not found.")
-
-    if gemini_api_key:
-        st.markdown("---")
-        st.subheader("🌐 Cloud LLM Direct Inference (Google Gemini)")
-        if st.button("🚀 Run Cloud Gemini Inference"):
-            with st.spinner("Querying Gemini cloud API..."):
-                start_t = time.time()
-                try:
-                    if GEMINI_SDK_AVAILABLE:
-                        genai.configure(api_key=gemini_api_key)
-                        model = genai.GenerativeModel(cloud_model_name)
-                        res = model.generate_content(prompt_text)
-                        txt = res.text
-                    else:
-                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{cloud_model_name}:generateContent?key={gemini_api_key}"
-                        payload = {"contents": [{"parts": [{"text": prompt_text}]}]}
-                        res = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=30)
-                        txt = res.json()["candidates"][0]["content"]["parts"][0]["text"]
-                    el = round(time.time() - start_t, 2)
-                    st.success(f"✅ Cloud Inference Complete! Latency: **{el} seconds**")
-                    st.markdown(txt)
-                except Exception as e:
-                    st.error(f"Cloud API Error: {str(e)}")
-
-# ------------------------------------------------------------------------------
-# Tab 10: Executive Briefing
-# ------------------------------------------------------------------------------
-with tabs[9]:
-    st.subheader("📑 Executive Meteorological Briefing Report")
-    report_md = f"""# Executive Meteorological Briefing Report
-**Target Coordinates**: {target_lat}°N, {target_lon}°E  
-**Temporal Timestamp**: {meso_data['temporal_state']}  
-**System**: JRA-3Q OpenMythos 4D Mesoscale & 3D Spherical AI Forecaster
-
-## 1. Key Atmospheric Indices
-* **Column IVT (Atmospheric River)**: {center_metrics['IVT(kg/m/s)']} kg/(m·s) (Tendency: +{meso_data['ivt_tendency']}/h)
-* **0-6 km Bulk Shear**: {center_metrics['Bulk_Shear_0-6km(m/s)']} m/s
-* **Surface CAPE**: {center_metrics['CAPE(J/kg)']} J/kg | **CIN**: {center_metrics['CIN(J/kg)']} J/kg
-* **0-3 km Helicity (SRH)**: {center_metrics['SRH_0-3km(m2/s2)']} m²/s² | **EHI**: {center_metrics['EHI']}
-* **K-Index**: {center_metrics['K_Index(°C)']} °C
-
-## 2. Summary Assessment
-Severe convective rainband organization conditions are met when IVT exceeds 500 kg/(m·s) and 0-6km bulk shear is >= 15 m/s.
-"""
-    st.markdown(report_md)
-    st.download_button("📥 Download Official Report (Markdown)", data=report_md, file_name=f"Meteorological_Report_{target_lat}_{target_lon}.md", mime="text/markdown")
+                # GitDoc auto push test.
