@@ -199,6 +199,60 @@ class DesktopApi:
     def run_ensemble_prediction(self, case_key, t_idx):
         case = PRESET_CASES.get(case_key, PRESET_CASES["2020_kumamoto"])
         return run_ensemble_50_forecast(local_engine, case["lat"], case["lon"], t_idx=int(t_idx), is_disaster=case["is_heavy_rain"])
+    
+    def train_real_6h(self, paths, epochs, loops):
+        try:
+            from local_ai import (
+                read_real_jra3q_four_fields,
+                train_real_forecast
+            )
+
+            times, cube, grid = read_real_jra3q_four_fields(paths)
+
+            result = train_real_forecast(
+                times, cube, grid,
+                int(epochs), int(loops)
+            )
+
+            return {"success": True, "result": result}
+
+        except Exception as exc:
+            return {"success": False, "error": str(exc)}
+
+    def predict_real_6h(self, paths):
+        try:
+            from local_ai import (
+                read_real_jra3q_four_fields,
+                RealJRA3QForecast
+            )
+
+            times, cube, grid = read_real_jra3q_four_fields(paths)
+
+            model = RealJRA3QForecast.load(
+                "jra3q_real_6h.npz", grid
+            )
+
+            predicted, _ = model.predict(cube[-1])
+
+            return {
+                "success": True,
+                "valid_time": str(
+                    times[-1] + np.timedelta64(6, "h")
+                ),
+                "shape": list(predicted.shape),
+                "temperature_min_K": round(
+                    float(predicted.min()), 3
+                ),
+                "temperature_max_K": round(
+                    float(predicted.max()), 3
+                ),
+                "surface_temperature_C": np.round(
+                    predicted[0] - 273.15, 2
+                ).tolist(),
+            }
+
+        except Exception as exc:
+            return {"success": False, "error": str(exc)}
 
     def inspect_netcdf_file(self, filepath):
         return JRA3QNetCDF4DirectAnalyzer.inspect_file(filepath)
