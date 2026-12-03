@@ -457,6 +457,60 @@ HTML_CONTENT = f"""
       <!-- Tab Content Area -->
       <div class="flex-1 p-5 overflow-y-auto">
         
+<!-- Real JRA-3Q six-hour forecast -->
+<div id="tab-real" class="hidden h-full flex flex-col space-y-3 overflow-y-auto">
+  <h2 class="text-lg font-bold text-cyan-300">
+    実データ Conv3D-RDT｜6時間先の気温
+  </h2>
+
+  <p class="text-yellow-300 text-xs">
+    再解析による研究用予測です。既存の疑似リスク診断とは独立しています。
+  </p>
+
+  <label>気温ファイル
+    <input id="real-t" value="tmp.nc" class="w-full p-2 bg-gray-900 rounded" />
+  </label>
+
+  <label>比湿ファイル
+    <input id="real-q" value="spfh.nc" class="w-full p-2 bg-gray-900 rounded" />
+  </label>
+
+  <label>東西風ファイル
+    <input id="real-u" value="ugrd.nc" class="w-full p-2 bg-gray-900 rounded" />
+  </label>
+
+  <label>南北風ファイル
+    <input id="real-v" value="vgrd.nc" class="w-full p-2 bg-gray-900 rounded" />
+  </label>
+
+  <div class="flex gap-4">
+    <label>Epochs
+      <input id="real-epochs" type="number" min="1" max="50"
+             value="3" class="p-2 w-20 bg-gray-900 rounded" />
+    </label>
+
+    <label>RDT loops
+      <input id="real-loops" type="number" min="1" max="4"
+             value="2" class="p-2 w-20 bg-gray-900 rounded" />
+    </label>
+  </div>
+
+  <div class="flex gap-3">
+    <button id="real-train" onclick="trainReal()"
+            class="p-3 bg-cyan-700 rounded">
+      学習・検証
+    </button>
+
+    <button id="real-predict" onclick="predictReal()"
+            class="p-3 bg-indigo-700 rounded">
+      保存済みモデルで予測
+    </button>
+  </div>
+
+  <pre id="real-result" class="p-3 bg-gray-900 rounded whitespace-pre-wrap">未実行</pre>
+  <div id="real-map" class="min-h-80"></div>
+</div>
+
         <!-- Tab 1: 3D Volumetric Globe -->
         <div id="tab-globe" class="h-full flex flex-col">
           <div id="plot-globe-3d" class="flex-1 w-full rounded-xl overflow-hidden glass border border-gray-800"></div>
