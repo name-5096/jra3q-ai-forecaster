@@ -469,7 +469,8 @@ tabs = st.tabs([
     t['tab_backprop'],
     t['tab_batch'],
     t['tab_sounding'],
-    t['tab_report']
+    t['tab_report'],
+    '🌦️ Real 6h Forecast'
 ])
 
 # Tab 1: 3D Spherical Volume Globe
@@ -676,4 +677,39 @@ with tabs[8]:
                 )
                 st.success(f"✅ Conv3D-RDT Volumetric Inference: {elapsed_sec * 1000:.1f} ms")
                 st.markdown(report)
-                # GitDoc auto push test.
+# Tab 10: Real 6-hour temperature forecast, shared with desktop engine
+with tabs[9]:
+    st.subheader('実データ Conv3D-RDT：6時間先の気温')
+    st.warning('研究用の再解析データ予測です。リアルタイムの現業予報ではありません。')
+    real_paths = [
+        st.text_input(label, value=filename, key=key)
+        for label, filename, key in (
+            ('気温NetCDF', 'tmp.nc', 'rt'),
+            ('比湿NetCDF', 'spfh.nc', 'rq'),
+            ('東西風NetCDF', 'ugrd.nc', 'ru'),
+            ('南北風NetCDF', 'vgrd.nc', 'rv'),
+        )
+    ]
+    real_epochs = st.number_input('Epochs', min_value=1, max_value=50, value=3, key='real_epochs')
+    real_loops = st.number_input('RDT loops', min_value=1, max_value=4, value=2, key='real_loops')
+    if st.button('学習・検証', key='real_train'):
+        try:
+            from local_ai import read_real_jra3q_four_fields, train_real_forecast
+            with st.spinner('実データから学習しています...'):
+                times, cube, grid = read_real_jra3q_four_fields(real_paths)
+                metrics = train_real_forecast(times, cube, grid, int(real_epochs), int(real_loops))
+            st.json(metrics)
+        except Exception as exc:
+            st.error(str(exc))
+    if st.button('保存済みモデルで予測', key='real_predict'):
+        try:
+            from local_ai import read_real_jra3q_four_fields, RealJRA3QForecast
+            times, cube, grid = read_real_jra3q_four_fields(real_paths)
+            model = RealJRA3QForecast.load('jra3q_real_6h.npz', grid)
+            temperature, _ = model.predict(cube[-1])
+            st.write('予測対象時刻:', str(times[-1] + np.timedelta64(6, 'h')))
+            st.write('予測範囲(K):', float(temperature.min()), float(temperature.max()))
+            st.write('第1気圧面の予測気温（°C）')
+            st.dataframe(pd.DataFrame(np.round(temperature[0] - 273.15, 2)))
+        except Exception as exc:
+            st.error(str(exc))

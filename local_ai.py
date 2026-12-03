@@ -1203,3 +1203,236 @@ class True3DConvVolumetricMeteorologicalAI:
 
 # Global singleton engine
 local_engine = True3DConvVolumetricMeteorologicalAI()
+# =============================================================================
+# ALPHA: Real-data six-hour temperature forecast (shared by desktop and web)
+# =============================================================================
+class RealJRA3QForecast:
+    """Small, trainable Conv3D + recurrent axial-attention temperature forecaster.
+
+    Input: [level, latitude, longitude, 4], channels T[K], q[kg/kg], u,v[m/s].
+    Output: [level, latitude, longitude] forecast temperature in K.
+    """
+    VERSION = 'real-temperature-rdt-v1'
+
+    def __init__(self, width=8, loops=2, lr=3e-4, seed=42):
+        if width < 2 or width % 2 or loops not in range(1, 5) or lr <= 0:
+            raise ValueError('width must be even >=2; loops 1..4; lr > 0')
+        saved_random = np.random.get_state()
+        try:
+            np.random.seed(seed)
+            self.in_conv = ExactConv3D(4, width, (1, 1, 1), pad=0)
+            self.block = ExactConv3DAxialAttentionBlock(width, 2)
+            self.out_conv = ExactConv3D(width, 1, (1, 1, 1), pad=0)
+        finally:
+            np.random.set_state(saved_random)
+        self.out_conv.W.fill(0.)
+        self.out_conv.b.fill(0.)
+        self.width, self.loops, self.lr = width, loops, lr
+        b = self.block
+        self.params = {
+            'input_W': self.in_conv.W, 'input_b': self.in_conv.b,
+            'conv3d_W': b.conv3d.W, 'conv3d_b': b.conv3d.b,
+            'norm_c_gamma': b.norm_conv.gamma,
+            'norm_s_gamma': b.norm_spat.gamma,
+            'norm_v_gamma': b.norm_vert.gamma,
+            'norm_f_gamma': b.norm_ffn.gamma,
+            'mha_s_q': b.mha_spat.W_q, 'mha_s_k': b.mha_spat.W_k,
+            'mha_s_v': b.mha_spat.W_v, 'mha_s_o': b.mha_spat.W_o,
+            'mha_v_q': b.mha_vert.W_q, 'mha_v_k': b.mha_vert.W_k,
+            'mha_v_v': b.mha_vert.W_v, 'mha_v_o': b.mha_vert.W_o,
+            'ffn_gate': b.ffn.W_gate, 'ffn_down': b.ffn.W_down,
+            'output_W': self.out_conv.W, 'output_b': self.out_conv.b,
+        }
+        self.m = {name: np.zeros_like(p) for name, p in self.params.items()}
+        self.v = {name: np.zeros_like(p) for name, p in self.params.items()}
+        self.step = 0
+
+    @staticmethod
+    def _normalize(frame):
+        x = np.asarray(frame, dtype=np.float64)
+        if x.ndim != 4 or x.shape[-1] != 4 or min(x.shape[:3]) < 2:
+            raise ValueError('Expected [level, lat, lon, 4], spatial axes >=2')
+        if not np.isfinite(x).all():
+            raise ValueError('NaN or Inf in input')
+        z = np.empty_like(x)
+        z[..., 0] = (x[..., 0] - 273.15) / 40.
+        z[..., 1] = x[..., 1] / .02
+        z[..., 2:] = x[..., 2:] / 40.
+        return z[None]
+
+    def predict(self, frame, training=False):
+        hidden = self.in_conv.forward(self._normalize(frame))
+        caches = []
+        for _ in range(self.loops):
+            hidden, cache = self.block.forward_step(hidden)
+            if training:
+                caches.append(cache)
+        change = self.out_conv.forward(hidden)[0, ..., 0] * 10.
+        prediction = np.asarray(frame)[..., 0] + change
+        if not np.isfinite(prediction).all():
+            raise FloatingPointError('Nonfinite prediction')
+        return prediction, caches
+
+    def train_step(self, frame, target):
+        target = np.asarray(target, dtype=np.float64)
+        if target.shape != np.shape(frame)[:3] or not np.isfinite(target).all():
+            raise ValueError('Invalid target')
+        prediction, caches = self.predict(frame, training=True)
+        error = (prediction - target) / 10.
+        loss = float(np.mean(error ** 2))
+        if not np.isfinite(loss):
+            raise FloatingPointError('Nonfinite loss')
+        dh = self.out_conv.backward((2. * error / error.size)[None, ..., None])
+        grads = {name: np.zeros_like(p) for name, p in self.params.items()}
+        grads['output_W'] += self.out_conv.dW
+        grads['output_b'] += self.out_conv.db
+        for cache in reversed(caches):
+            dh = self.block.backward_step(dh, step_cache=cache, grads_accum=grads)
+        self.in_conv.backward(dh)
+        grads['input_W'] += self.in_conv.dW
+        grads['input_b'] += self.in_conv.db
+        gradient_norm = np.sqrt(sum(float(np.sum(g*g)) for g in grads.values()))
+        if not np.isfinite(gradient_norm):
+            raise FloatingPointError('Nonfinite gradients')
+        clip = min(1., 1. / max(gradient_norm, 1e-12))
+        self.step += 1
+        for key, weight in self.params.items():
+            grad = grads[key] * clip
+            self.m[key] = .9*self.m[key] + .1*grad
+            self.v[key] = .999*self.v[key] + .001*grad**2
+            m_hat = self.m[key] / (1. - .9**self.step)
+            v_hat = self.v[key] / (1. - .999**self.step)
+            weight -= self.lr * m_hat / (np.sqrt(v_hat) + 1e-8)
+        return loss * 100.  # original temperature MSE, K²
+
+    def save(self, filename, grid):
+        payload = dict(version=self.VERSION, width=self.width,
+                       loops=self.loops, lead_hours=6,
+                       **{axis: values for axis, values in zip(
+                           ('pressure', 'latitude', 'longitude'), grid)})
+        payload.update({'w_' + name: value for name, value in self.params.items()})
+        np.savez_compressed(filename, **payload)
+
+    @classmethod
+    def load(cls, filename, grid):
+        with np.load(filename, allow_pickle=False) as saved:
+            if str(saved['version']) != cls.VERSION or int(saved['lead_hours']) != 6:
+                raise ValueError('Unsupported checkpoint version')
+            for key, actual in zip(('pressure', 'latitude', 'longitude'), grid):
+                if not np.array_equal(saved[key], actual):
+                    raise ValueError('Input grid differs from checkpoint: ' + key)
+            model = cls(width=int(saved['width']), loops=int(saved['loops']))
+            for name, parameter in model.params.items():
+                value = saved['w_' + name]
+                if value.shape != parameter.shape or not np.isfinite(value).all():
+                    raise ValueError('Corrupt weight: ' + name)
+                parameter[...] = value
+        return model
+
+
+def read_real_jra3q_four_fields(paths, grid_size=5, levels=4):
+    """Load four matching NetCDF files with decoded time, same grid and units.
+
+    Unlike the historical single-column converter, this requires 4D data.
+    It intentionally fails on missing units, calendars and mismatched times.
+    """
+    import xarray as xr
+    from os import fspath
+    if len(paths) != 4 or grid_size < 2 or levels < 2:
+        raise ValueError('Expected four paths and grid/level sizes >= 2')
+    names = ('tmp', 'spfh', 'ugrd', 'vgrd')
+    acceptable = (
+        {'k', 'kelvin'},
+        {'kg/kg', 'kgkg-1', 'kgkg^-1', '1'},
+        {'m/s', 'ms-1', 'ms^-1'},
+        {'m/s', 'ms-1', 'ms^-1'},
+    )
+    dimensions = {
+        'time': ('time',), 'level': ('level', 'lev', 'pressure', 'pressure_level', 'isobaricInhPa'),
+        'lat': ('lat', 'latitude'), 'lon': ('lon', 'longitude'),
+    }
+    fields, times_ref, grid_ref = [], None, None
+    for path, prefix, units in zip(paths, names, acceptable):
+        with xr.open_dataset(fspath(path)) as ds:
+            var_name = prefix if prefix in ds.data_vars else next(
+                (name for name in ds.data_vars if name.startswith(prefix + '-pres-')), None
+            )
+            if var_name is None:
+                raise ValueError(f'{path}: missing data variable {prefix}')
+            da = ds[var_name]
+            rename = {}
+            for standard, aliases in dimensions.items():
+                found = next((alias for alias in aliases if alias in da.dims), None)
+                if found is None:
+                    raise ValueError(f'{path}: missing {standard} dimension; got {da.dims}')
+                if found != standard:
+                    rename[found] = standard
+            da = da.rename(rename).transpose('time', 'level', 'lat', 'lon')
+            da = da.isel(level=slice(0, levels), lat=slice(0, grid_size), lon=slice(0, grid_size))
+            unit = str(da.attrs.get('units', '')).lower().replace(' ', '')
+            if unit not in units:
+                raise ValueError(f'{path}: unsupported or missing units {unit!r}')
+            current_time = np.asarray(da.time.values)
+            if not np.issubdtype(current_time.dtype, np.datetime64):
+                raise ValueError(f'{path}: time must decode to datetime64')
+            current_time = current_time.astype('datetime64[s]')
+            grid = tuple(np.asarray(da[d].values) for d in ('level', 'lat', 'lon'))
+            if times_ref is None:
+                times_ref, grid_ref = current_time, grid
+            elif not np.array_equal(times_ref, current_time) or any(
+                    not np.array_equal(a, b) for a, b in zip(grid_ref, grid)):
+                raise ValueError(f'{path}: times or coordinates do not match first variable')
+            fields.append(np.asarray(da.values, dtype=np.float64))
+    if np.any(np.diff(times_ref) <= np.timedelta64(0, 's')):
+        raise ValueError('Times must be unique and strictly increasing')
+    cube = np.stack(fields, axis=-1)
+    if not np.isfinite(cube).all() or min(cube.shape[1:4]) < 2:
+        raise ValueError('Invalid cube: missing/NaN values or grid too small')
+    if np.any((cube[..., 0] < 150.) | (cube[..., 0] > 350.)):
+        raise ValueError('Temperature must be in Kelvin, within 150..350 K')
+    return times_ref, cube, grid_ref
+
+
+def train_real_forecast(times, cube, grid, epochs=3, loops=2,
+                        model_path='jra3q_real_6h.npz', progress=None):
+    """Chronological holdout; training targets cannot enter evaluation period."""
+    times = np.asarray(times).astype('datetime64[s]')
+    if len(times) != len(cube) or np.any(np.diff(times) <= np.timedelta64(0, 's')):
+        raise ValueError('Invalid chronological time series')
+    if not 1 <= int(epochs) <= 50 or int(epochs) != epochs:
+        raise ValueError('epochs must be integer in 1..50')
+    by_time = {time: i for i, time in enumerate(times)}
+    lead = np.timedelta64(6, 'h')
+    pairs = [(i, by_time[t+lead]) for i, t in enumerate(times) if t+lead in by_time]
+    if len(pairs) < 10:
+        raise ValueError('Need at least 10 actual six-hour input/target pairs')
+    split = int(len(pairs) * .8)
+    first_test = times[pairs[split][0]]
+    train_pairs = [(i, j) for i, j in pairs[:split] if times[j] < first_test]
+    test_pairs = pairs[split:]
+    if not train_pairs or not test_pairs:
+        raise ValueError('Insufficient non-overlapping training/evaluation periods')
+    model = RealJRA3QForecast(loops=int(loops))
+    history = []
+    for ep in range(int(epochs)):
+        losses = [model.train_step(cube[i], cube[j, ..., 0]) for i, j in train_pairs]
+        average = float(np.mean(losses))
+        history.append(average)
+        if progress is not None:
+            progress(ep + 1, int(epochs), average)
+    err_ai, err_persistent, points = 0., 0., 0
+    for i, j in test_pairs:
+        pred, _ = model.predict(cube[i])
+        truth = cube[j, ..., 0]
+        err_ai += float(np.sum((pred - truth)**2))
+        err_persistent += float(np.sum((cube[i, ..., 0] - truth)**2))
+        points += truth.size
+    model.save(model_path, grid)
+    return {
+        'train_pairs': len(train_pairs), 'test_pairs': len(test_pairs),
+        'test_start': str(first_test), 'train_mse_K2': history,
+        'model_rmse_K': float(np.sqrt(err_ai / points)),
+        'persistence_rmse_K': float(np.sqrt(err_persistent / points)),
+        'model_file': str(model_path),
+        'note': 'Held-out historical reanalysis; not operational weather forecast'
+    }

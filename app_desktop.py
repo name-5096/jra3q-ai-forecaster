@@ -199,58 +199,30 @@ class DesktopApi:
     def run_ensemble_prediction(self, case_key, t_idx):
         case = PRESET_CASES.get(case_key, PRESET_CASES["2020_kumamoto"])
         return run_ensemble_50_forecast(local_engine, case["lat"], case["lon"], t_idx=int(t_idx), is_disaster=case["is_heavy_rain"])
-    
+
     def train_real_6h(self, paths, epochs, loops):
         try:
-            from local_ai import (
-                read_real_jra3q_four_fields,
-                train_real_forecast
-            )
-
+            from local_ai import read_real_jra3q_four_fields, train_real_forecast
             times, cube, grid = read_real_jra3q_four_fields(paths)
-
-            result = train_real_forecast(
-                times, cube, grid,
-                int(epochs), int(loops)
-            )
-
+            result = train_real_forecast(times, cube, grid, int(epochs), int(loops))
             return {"success": True, "result": result}
-
         except Exception as exc:
             return {"success": False, "error": str(exc)}
 
     def predict_real_6h(self, paths):
         try:
-            from local_ai import (
-                read_real_jra3q_four_fields,
-                RealJRA3QForecast
-            )
-
+            from local_ai import read_real_jra3q_four_fields, RealJRA3QForecast
             times, cube, grid = read_real_jra3q_four_fields(paths)
-
-            model = RealJRA3QForecast.load(
-                "jra3q_real_6h.npz", grid
-            )
-
+            model = RealJRA3QForecast.load("jra3q_real_6h.npz", grid)
             predicted, _ = model.predict(cube[-1])
-
             return {
                 "success": True,
-                "valid_time": str(
-                    times[-1] + np.timedelta64(6, "h")
-                ),
+                "valid_time": str(times[-1] + np.timedelta64(6, 'h')),
                 "shape": list(predicted.shape),
-                "temperature_min_K": round(
-                    float(predicted.min()), 3
-                ),
-                "temperature_max_K": round(
-                    float(predicted.max()), 3
-                ),
-                "surface_temperature_C": np.round(
-                    predicted[0] - 273.15, 2
-                ).tolist(),
+                "temperature_min_K": round(float(predicted.min()), 3),
+                "temperature_max_K": round(float(predicted.max()), 3),
+                "surface_temperature_C": np.round(predicted[0] - 273.15, 2).tolist(),
             }
-
         except Exception as exc:
             return {"success": False, "error": str(exc)}
 
@@ -451,65 +423,32 @@ HTML_CONTENT = f"""
         <button id="tab-btn-backprop" onclick="switchTab('backprop')" class="py-3 font-medium transition text-gray-400 hover:text-gray-200 shrink-0">⚡ Exact Backprop</button>
         <button id="tab-btn-batch" onclick="switchTab('batch')" class="py-3 font-medium transition text-gray-400 hover:text-gray-200 shrink-0">📊 Batch Matrix</button>
         <button id="tab-btn-sounding" onclick="switchTab('sounding')" class="py-3 font-medium transition text-gray-400 hover:text-gray-200 shrink-0">📈 Skew-T</button>
+        <button id="tab-btn-real" onclick="switchTab('real')" class="py-3 font-medium transition text-gray-400 hover:text-gray-200 shrink-0">🌦️ Real 6h Forecast</button>
         <button id="tab-btn-report" onclick="switchTab('report')" class="py-3 font-medium transition text-gray-400 hover:text-gray-200 shrink-0">🧠 Reasoning Verdict</button>
       </nav>
 
       <!-- Tab Content Area -->
       <div class="flex-1 p-5 overflow-y-auto">
         
-<!-- Real JRA-3Q six-hour forecast -->
-<div id="tab-real" class="hidden h-full flex flex-col space-y-3 overflow-y-auto">
-  <h2 class="text-lg font-bold text-cyan-300">
-    実データ Conv3D-RDT｜6時間先の気温
-  </h2>
-
-  <p class="text-yellow-300 text-xs">
-    再解析による研究用予測です。既存の疑似リスク診断とは独立しています。
-  </p>
-
-  <label>気温ファイル
-    <input id="real-t" value="tmp.nc" class="w-full p-2 bg-gray-900 rounded" />
-  </label>
-
-  <label>比湿ファイル
-    <input id="real-q" value="spfh.nc" class="w-full p-2 bg-gray-900 rounded" />
-  </label>
-
-  <label>東西風ファイル
-    <input id="real-u" value="ugrd.nc" class="w-full p-2 bg-gray-900 rounded" />
-  </label>
-
-  <label>南北風ファイル
-    <input id="real-v" value="vgrd.nc" class="w-full p-2 bg-gray-900 rounded" />
-  </label>
-
-  <div class="flex gap-4">
-    <label>Epochs
-      <input id="real-epochs" type="number" min="1" max="50"
-             value="3" class="p-2 w-20 bg-gray-900 rounded" />
-    </label>
-
-    <label>RDT loops
-      <input id="real-loops" type="number" min="1" max="4"
-             value="2" class="p-2 w-20 bg-gray-900 rounded" />
-    </label>
-  </div>
-
-  <div class="flex gap-3">
-    <button id="real-train" onclick="trainReal()"
-            class="p-3 bg-cyan-700 rounded">
-      学習・検証
-    </button>
-
-    <button id="real-predict" onclick="predictReal()"
-            class="p-3 bg-indigo-700 rounded">
-      保存済みモデルで予測
-    </button>
-  </div>
-
-  <pre id="real-result" class="p-3 bg-gray-900 rounded whitespace-pre-wrap">未実行</pre>
-  <div id="real-map" class="min-h-80"></div>
-</div>
+        <!-- Real six-hour temperature forecast: actual NetCDF time series -->
+        <div id="tab-real" class="hidden h-full flex flex-col space-y-3 overflow-y-auto">
+          <h2 class="text-lg font-bold text-cyan-300">実データ Conv3D-RDT｜6時間先の気温</h2>
+          <p class="text-yellow-300 text-xs">再解析による研究用予測です。既存の疑似リスク診断とは独立しています。</p>
+          <label>気温ファイル <input id="real-t" value="tmp.nc" class="w-full p-2 bg-gray-900 rounded" /></label>
+          <label>比湿ファイル <input id="real-q" value="spfh.nc" class="w-full p-2 bg-gray-900 rounded" /></label>
+          <label>東西風ファイル <input id="real-u" value="ugrd.nc" class="w-full p-2 bg-gray-900 rounded" /></label>
+          <label>南北風ファイル <input id="real-v" value="vgrd.nc" class="w-full p-2 bg-gray-900 rounded" /></label>
+          <div class="flex gap-4">
+            <label>Epochs <input id="real-epochs" type="number" min="1" max="50" value="3" class="p-2 w-20 bg-gray-900 rounded" /></label>
+            <label>RDT loops <input id="real-loops" type="number" min="1" max="4" value="2" class="p-2 w-20 bg-gray-900 rounded" /></label>
+          </div>
+          <div class="flex gap-3">
+            <button id="real-train" onclick="trainReal()" class="p-3 bg-cyan-700 rounded">学習・検証</button>
+            <button id="real-predict" onclick="predictReal()" class="p-3 bg-indigo-700 rounded">保存済みモデルで予測</button>
+          </div>
+          <pre id="real-result" class="p-3 bg-gray-900 rounded whitespace-pre-wrap">未実行</pre>
+          <div id="real-map" class="min-h-80"></div>
+        </div>
 
         <!-- Tab 1: 3D Volumetric Globe -->
         <div id="tab-globe" class="h-full flex flex-col">
@@ -797,7 +736,7 @@ HTML_CONTENT = f"""
     }}
 
     function switchTab(tabId) {{
-      const tabs = ['globe', 'streamlines', 'terrain', 'ensemble', 'netcdf', 'backprop', 'batch', 'sounding', 'report'];
+      const tabs = ['globe', 'streamlines', 'terrain', 'ensemble', 'netcdf', 'backprop', 'batch', 'sounding', 'real', 'report'];
       tabs.forEach(t => {{
         const el = document.getElementById(`tab-${{t}}`);
         const btn = document.getElementById(`tab-btn-${{t}}`);
@@ -1165,6 +1104,46 @@ HTML_CONTENT = f"""
       }} else {{
         alert("Error analyzing netCDF4: " + res.error);
       }}
+    }}
+
+    function realPaths() {{
+      return ['t','q','u','v'].map(key => document.getElementById('real-' + key).value.trim());
+    }}
+    async function trainReal() {{
+      const out = document.getElementById('real-result');
+      const button = document.getElementById('real-train');
+      button.disabled = true;
+      out.textContent = '学習中：完了時に評価結果を表示します...';
+      try {{
+        const res = await pywebview.api.train_real_6h(
+          realPaths(), Number(document.getElementById('real-epochs').value),
+          Number(document.getElementById('real-loops').value)
+        );
+        out.textContent = res.success ? JSON.stringify(res.result, null, 2) : 'Error: ' + res.error;
+      }} catch (error) {{ out.textContent = String(error); }}
+      finally {{ button.disabled = false; }}
+    }}
+    async function predictReal() {{
+      const out = document.getElementById('real-result');
+      const button = document.getElementById('real-predict');
+      button.disabled = true;
+      out.textContent = '予測中...';
+      try {{
+        const res = await pywebview.api.predict_real_6h(realPaths());
+        if (!res.success) {{ out.textContent = 'Error: ' + res.error; return; }}
+        out.textContent = JSON.stringify({{
+          valid_time: res.valid_time, shape: res.shape,
+          temperature_min_K: res.temperature_min_K,
+          temperature_max_K: res.temperature_max_K
+        }}, null, 2);
+        Plotly.newPlot('real-map', [{{type:'heatmap', z:res.surface_temperature_C,
+          colorscale:'RdBu', reversescale:true}}], {{
+          title:'第1気圧面の予測気温（°C）',
+          paper_bgcolor:'#030712', plot_bgcolor:'#030712',
+          font:{{color:'#f3f4f6'}}
+        }}, {{responsive:true}});
+      }} catch (error) {{ out.textContent = String(error); }}
+      finally {{ button.disabled = false; }}
     }}
 
     window.addEventListener('pywebviewready', init);
