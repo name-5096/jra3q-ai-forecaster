@@ -94,5 +94,4 @@ python converter.py
 ### Contributing / 貢献について
 Contributions, bug reports, and Pull Requests are highly welcome! If you find ways to optimize the netCDF4 parsing speed or improve the LLM prompt matrix structure, feel free to open an issue or submit a PR.
 （バグ報告やプルリクエストは大歓迎です！ネットCDFの処理高速化や、LLM向けマトリックスの構造改善など、お気軽にPRをお寄せください。）
-<!-- GitDoc auto-commit test -->
-<!-- GitDoc final test -->
+TEST! Hello world! TEST!
