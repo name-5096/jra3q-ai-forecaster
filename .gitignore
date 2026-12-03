@@ -218,3 +218,17 @@ __marimo__/
 .streamlit/secrets.toml
 
 
+# VS Code local settings
+.vscode/
+
+# GitDoc test file
+gitdoc-test.txt
+
+# Fortran compilation artifacts
+*.o
+*.obj
+*.mod
+*.smod
+*.dll
+*.a
+*.lib
