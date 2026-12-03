@@ -613,3 +613,4 @@ import time:      3503 |       6486 |         certifi.core
 import time:      4001 |      10487 |       certifi
 import time:     23519 |      59215 |     netCDF4._netCDF4
 import time:      3699 |      62914 |   netCDF4
+import time:  80032705 |   82841319 | local_ai
